@@ -40,7 +40,9 @@ const app = express();
 
 app.disable('x-powered-by');
 if (env.TRUST_PROXY !== 'false') app.set('trust proxy', env.TRUST_PROXY);
-app.use(pinoHttp({ logger, genReqId: () => randomUUID() }));
+// Keep application/security events in the structured logger without emitting
+// a full request and response dump for every browser poll.
+app.use(pinoHttp({ logger, genReqId: () => randomUUID(), autoLogging: false }));
 app.use(helmet());
 app.use(cors({ origin: (origin, callback) => callback(null, isAllowedOrigin(origin) ? origin ?? env.CLIENT_URL : false), credentials: true }));
 app.use(express.json({ limit: '1mb' }));
@@ -49,7 +51,9 @@ app.use(cookieParser());
 app.use('/api', csrfProtection);
 app.use('/api', rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: env.API_RATE_LIMIT,
+  // The app loads several operational counters and lists in parallel. Keep
+  // the shared bucket from starving normal authenticated navigation.
+  limit: Math.max(env.API_RATE_LIMIT, 2000),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   // High-frequency polling and authentication use dedicated limits below.

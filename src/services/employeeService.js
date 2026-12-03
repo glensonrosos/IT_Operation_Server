@@ -8,6 +8,8 @@ import { AppError } from '../middleware/errorHandler.js';
 import Department from '../models/Department.js';
 import Employee from '../models/Employee.js';
 import Counter from '../models/Counter.js';
+import Asset from '../models/Asset.js';
+import Borrowing from '../models/Borrowing.js';
 import { logger } from '../utils/logger.js';
 
 const employeeFields = 'employeeId firstName middleName lastName fullName department position email contactNumber location notes status isArchived archivedAt createdAt updatedAt photo';
@@ -174,6 +176,15 @@ export async function deleteEmployee(identifier) {
   const employee = await Employee.findOne(findEmployeeQuery(identifier));
   if (!employee) throw new AppError(404, 'EMPLOYEE_NOT_FOUND', 'Employee not found');
   if (employee.status === 'ACTIVE') throw new AppError(409, 'ACTIVE_EMPLOYEE', 'Only inactive employees can be permanently deleted');
+  const assignedAsset = await Asset.findOne({
+    $or: [{ currentCustodian: employee._id }, { currentBorrower: employee._id }]
+  }).select('assetId');
+  if (assignedAsset) throw new AppError(409, 'EMPLOYEE_HAS_ASSETS', `Employee still has assigned or borrowed asset ${assignedAsset.assetId}`);
+  const pendingBorrowing = await Borrowing.findOne({
+    borrower: employee._id,
+    status: { $in: ['REQUESTED', 'APPROVED', 'READY_FOR_RELEASE', 'CHECKING_OUT', 'BORROWED', 'PARTIALLY_RETURNED', 'LOSS_REVIEW'] }
+  }).select('borrowingNumber');
+  if (pendingBorrowing) throw new AppError(409, 'EMPLOYEE_HAS_PENDING_BORROWING', `Employee still has pending borrowing ${pendingBorrowing.borrowingNumber}`);
   if (employee.photo?.storageName) {
     await unlink(path.join(employeePhotoRoot, employee.photo.storageName)).catch((error) => {
       if (error.code !== 'ENOENT') throw error;

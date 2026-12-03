@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { uploadAssetImages } from '../middleware/assetImageUpload.js';
-import { deleteSparePartMovementImageById, getSparePartById, getSparePartHistory, getSpareParts, patchSparePart, postSparePart, postSparePartMovement, postSparePartMovementImages, getSparePartMovementImages, getSparePartMovementImage } from '../controllers/sparePartController.js';
+import { deleteSparePartById, deleteSparePartMovementImageById, getSparePartById, getSparePartHistory, getSpareParts, patchSparePart, postSparePart, postSparePartMovement, postSparePartMovementImages, getSparePartMovementImages, getSparePartMovementImage } from '../controllers/sparePartController.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { requirePasswordChangeComplete } from '../middleware/passwordChange.js';
 const router = Router(); router.use(requireAuth, requirePasswordChangeComplete);
@@ -8,6 +8,7 @@ router.get('/', requirePermission('spareParts.view'), getSpareParts);
 router.post('/', requirePermission('spareParts.manage'), postSparePart);
 router.get('/:id', requirePermission('spareParts.view'), getSparePartById);
 router.patch('/:id', requirePermission('spareParts.manage'), patchSparePart);
+router.delete('/:id', requirePermission('spareParts.manage'), deleteSparePartById);
 router.get('/movements/:movementId/images/:imageId', requirePermission('spareParts.view'), getSparePartMovementImage);
 router.delete('/movements/:movementId/images/:imageId', requirePermission('spareParts.stock'), deleteSparePartMovementImageById);
 router.get('/movements/:movementId/images', requirePermission('spareParts.view'), getSparePartMovementImages);
